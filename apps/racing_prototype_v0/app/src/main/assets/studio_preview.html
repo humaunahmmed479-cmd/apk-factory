@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BNX 3D Racing v0.3 - Open World</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            overflow: hidden;
+            background: #000;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none;
+            user-select: none;
+        }
+        #hud {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .hud-box {
+            background: rgba(15, 23, 42, 0.75);
+            color: #f8fafc;
+            padding: 10px 18px;
+            border-radius: 10px;
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            backdrop-filter: blur(5px);
+        }
+        .speed-val { font-size: 1.8rem; font-weight: bold; color: #38bdf8; }
+        .controls-hint { font-size: 0.85rem; color: #cbd5e1; margin-top: 4px; }
+
+        /* Mobile Touch Controls */
+        .touch-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            pointer-events: auto;
+        }
+        .ctrl-btn {
+            width: 65px;
+            height: 65px;
+            border-radius: 50%;
+            background: rgba(30, 41, 59, 0.75);
+            border: 2px solid #38bdf8;
+            color: #fff;
+            font-size: 1.4rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            backdrop-filter: blur(4px);
+        }
+        .ctrl-btn:active {
+            background: #38bdf8;
+            color: #0f172a;
+        }
+        @media (min-width: 768px) {
+            .touch-controls { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="hud">
+        <div class="hud-box">
+            <div>BNX 3D Racing <small>v0.3</small></div>
+            <div class="controls-hint">WASD / Arrow Keys অথবা নিচের বাটন ব্যবহার করুন</div>
+        </div>
+        <div class="hud-box" style="text-align: right;">
+            <div class="speed-val" id="speed">0</div>
+            <div style="font-size: 0.8rem;">KM/H</div>
+        </div>
+    </div>
+
+    <div class="touch-controls">
+        <div class="btn-group">
+            <button class="ctrl-btn" id="btnLeft">◀</button>
+            <button class="ctrl-btn" id="btnRight">▶</button>
+        </div>
+        <div class="btn-group">
+            <button class="ctrl-btn" id="btnBrake" style="border-color: #f43f5e;">B</button>
+            <button class="ctrl-btn" id="btnGas" style="border-color: #22c55e;">G</button>
+        </div>
+    </div>
+
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ১. সিন, ক্যামেরা ও রেন্ডারার সেটআপ
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb); // আকাশের রঙ
+        scene.fog = new THREE.Fog(0x87ceeb, 40, 220);
+
+        const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 500);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        // ২. লাইটিং
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+        dirLight.position.set(50, 100, 50);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        scene.add(dirLight);
+
+        // ৩. ওপেন ওয়ার্ল্ড গ্রাউন্ড ও রাস্তা
+        const groundGeo = new THREE.PlaneGeometry(1000, 1000);
+        const groundMat = new THREE.MeshLambertMaterial({ color: 0x2d3748 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // রাস্তার গ্রিড তৈরি
+        function createRoadGrid() {
+            const roadMat = new THREE.MeshLambertMaterial({ color: 0x1a202c });
+            const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+
+            for (let i = -400; i <= 400; i += 80) {
+                // অনুভূমিক রাস্তা
+                const roadH = new THREE.Mesh(new THREE.PlaneGeometry(1000, 14), roadMat);
+                roadH.rotation.x = -Math.PI / 2;
+                roadH.position.set(0, 0.02, i);
+                scene.add(roadH);
+
+                // উল্লম্ব রাস্তা
+                const roadV = new THREE.Mesh(new THREE.PlaneGeometry(14, 1000), roadMat);
+                roadV.rotation.x = -Math.PI / 2;
+                roadV.position.set(i, 0.03, 0);
+                scene.add(roadV);
+            }
+        }
+        createRoadGrid();
+
+        // ৪. ওপেন ওয়ার্ল্ড সিটি বিল্ডিং
+        function createCity() {
+            const colors = [0x475569, 0x64748b, 0x334155, 0x1e293b, 0x0f172a];
+            for (let x = -360; x <= 360; x += 80) {
+                for (let z = -360; z <= 360; z += 80) {
+                    // রাস্তার মাঝখানের ব্লকে বিল্ডিং বসানো
+                    for (let b = 0; b < 2; b++) {
+                        const w = 15 + Math.random() * 15;
+                        const d = 15 + Math.random() * 15;
+                        const h = 15 + Math.random() * 55;
+                        const geo = new THREE.BoxGeometry(w, h, d);
+                        const mat = new THREE.MeshLambertMaterial({
+                            color: colors[Math.floor(Math.random() * colors.length)]
+                        });
+                        const building = new THREE.Mesh(geo, mat);
+                        const offsetX = (Math.random() - 0.5) * 30;
+                        const offsetZ = (Math.random() - 0.5) * 30;
+                        building.position.set(x + 40 + offsetX, h / 2, z + 40 + offsetZ);
+                        building.castShadow = true;
+                        building.receiveShadow = true;
+                        scene.add(building);
+                    }
+                }
+            }
+        }
+        createCity();
+
+        // ৫. 3D গাড়ি তৈরি
+        const car = new THREE.Group();
+
+        // গাড়ির বডি
+        const bodyGeo = new THREE.BoxGeometry(2.2, 0.8, 4.5);
+        const bodyMat = new THREE.MeshPhongMaterial({ color: 0xef4444, shininess: 100 });
+        const carBody = new THREE.Mesh(bodyGeo, bodyMat);
+        carBody.position.y = 0.7;
+        carBody.castShadow = true;
+        car.add(carBody);
+
+        // গাড়ির কেবিন (ছাদ)
+        const cabinGeo = new THREE.BoxGeometry(1.8, 0.65, 2.4);
+        const cabinMat = new THREE.MeshPhongMaterial({ color: 0x0f172a, shininess: 150 });
+        const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+        cabin.position.set(0, 1.4, -0.2);
+        cabin.castShadow = true;
+        car.add(cabin);
+
+        // চাকা তৈরি
+        const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.35, 16);
+        const wheelMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
+        const wheelPositions = [
+            [-1.15, 0.42, 1.4], [1.15, 0.42, 1.4],
+            [-1.15, 0.42, -1.4], [1.15, 0.42, -1.4]
+        ];
+        wheelPositions.forEach(pos => {
+            const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+            wheel.rotation.z = Math.PI / 2;
+            wheel.position.set(...pos);
+            car.add(wheel);
+        });
+
+        scene.add(car);
+
+        // ৬. গাড়ির ফিজিক্স ও কন্ট্রোলস
+        const keys = { w: false, s: false, a: false, d: false };
+        let speed = 0;
+        const maxSpeed = 1.6;
+        const accel = 0.03;
+        const friction = 0.015;
+        const turnSpeed = 0.04;
+
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'w' || k === 'arrowup') keys.w = true;
+            if (k === 's' || k === 'arrowdown') keys.s = true;
+            if (k === 'a' || k === 'arrowleft') keys.a = true;
+            if (k === 'd' || k === 'arrowright') keys.d = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'w' || k === 'arrowup') keys.w = false;
+            if (k === 's' || k === 'arrowdown') keys.s = false;
+            if (k === 'a' || k === 'arrowleft') keys.a = false;
+            if (k === 'd' || k === 'arrowright') keys.d = false;
+        });
+
+        // টাচ বাটন ইভেন্ট
+        const bindTouch = (id, key) => {
+            const btn = document.getElementById(id);
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[key] = true; });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; });
+            btn.addEventListener('mousedown', () => keys[key] = true);
+            btn.addEventListener('mouseup', () => keys[key] = false);
+        };
+        bindTouch('btnGas', 'w');
+        bindTouch('btnBrake', 's');
+        bindTouch('btnLeft', 'a');
+        bindTouch('btnRight', 'd');
+
+        const speedDisplay = document.getElementById('speed');
+
+        // ৭. গেম লুপ ও চেজ ক্যামেরা
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // অ্যাক্সিলারেশন ও ব্রেক
+            if (keys.w) speed = Math.min(speed + accel, maxSpeed);
+            else if (keys.s) speed = Math.max(speed - accel * 1.5, -maxSpeed / 2);
+            else {
+                if (speed > 0) speed = Math.max(0, speed - friction);
+                if (speed < 0) speed = Math.min(0, speed + friction);
+            }
+
+            // স্টিয়ারিং (গাড়ি চললে তবেই ঘুরবে)
+            if (Math.abs(speed) > 0.02) {
+                const dir = speed > 0 ? 1 : -1;
+                if (keys.a) car.rotation.y += turnSpeed * dir;
+                if (keys.d) car.rotation.y -= turnSpeed * dir;
+            }
+
+            // গাড়ির পজিশন আপডেট
+            car.position.x -= Math.sin(car.rotation.y) * speed;
+            car.position.z -= Math.cos(car.rotation.y) * speed;
+
+            // স্পিডোমিটার আপডেট
+            speedDisplay.textContent = Math.round(Math.abs(speed) * 100);
+
+            // স্মুথ চেজ ক্যামেরা
+            const idealOffset = new THREE.Vector3(0, 4.5, 9.5);
+            idealOffset.applyQuaternion(car.quaternion);
+            idealOffset.add(car.position);
+            camera.position.lerp(idealOffset, 0.12);
+            camera.lookAt(car.position.x, car.position.y + 1.2, car.position.z);
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Racing Prototype v0</string>
+    <string name="bnx_accessibility_desc">BNX AI Studio Universal App Automation (Termux, Code Editors, Browser, Search).</string>
+</resources>
