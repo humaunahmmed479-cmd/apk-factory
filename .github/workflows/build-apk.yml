@@ -42,13 +42,15 @@ jobs:
             gradle assembleDebug --no-daemon --stacktrace
           fi
 
-      - name: Locate Built APK
+      - name: Locate Built APK & Copy to release/
         id: find_apk
         working-directory: ${{ github.event.inputs.app_dir || '.' }}
         run: |
           APK_PATH=$(find . -path "*/outputs/apk/debug/*.apk" | head -n 1 | sed 's|^\./||')
           echo "apk_path=$APK_PATH" >> $GITHUB_OUTPUT
-          ls -lh "$APK_PATH"
+          mkdir -p release
+          cp -f "$APK_PATH" release/BNX-AI-STUDIO.apk
+          ls -lh "$APK_PATH" release/BNX-AI-STUDIO.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
